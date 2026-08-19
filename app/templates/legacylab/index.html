@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>LegacyLab & Hardware Hub</h2>
+<p class="text-muted">Prostor pro testování hardwaru a generování fyzických payloadů pro zařízení (např. Flipper Zero).</p>
+
+<div class="row">
+    <!-- Ovládací panel -->
+    <div class="col-md-6 mb-4">
+        <div class="card shadow-sm border-primary h-100">
+            <div class="card-header bg-primary text-white">Generátor NFC Payloadu</div>
+            <div class="card-body">
+                <p class="small text-muted">Vygeneruje textový soubor <code>.nfc</code> (Mifare Classic 1K), který lze přímo emulovat nebo zapsat přes Flipper Zero.</p>
+                
+                <form action="{{ url_for('legacylab.generate_nfc') }}" method="POST">
+                    <div class="mb-3">
+                        <label for="uid" class="form-label fw-bold">Zadejte UID (4 bajty HEX):</label>
+                        <input type="text" class="form-control" id="uid" name="uid" placeholder="Např. DE AD BE EF nebo DEADBEEF" required>
+                        <div class="form-text">Povoleny jsou pouze znaky 0-9, A-F. Systém formátování zajistí automaticky.</div>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">Generovat a stáhnout payload.nfc</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Náhled výstupní struktury -->
+    <div class="col-md-6 mb-4">
+        <div class="card shadow-sm border-secondary h-100">
+            <div class="card-header bg-secondary text-white">Struktura výstupního souboru</div>
+            <div class="card-body">
+                <pre class="bg-light p-3 rounded text-dark" style="font-size: 0.85rem;">Filetype: Flipper NFC device
+Version: 4
+# Custom payload generován v Suseto AIDC
+Device type: Mifare Classic 1K
+UID: [VÁŠ VSTUP]
+ATQA: 04 00
+SAK: 08
+
+</pre>
+                <p class="small text-muted mb-0"><i class="bi bi-info-circle"></i> Soubor striktně zachovává formátování konců řádků (LF) a povinný prázdný řádek na konci pro správnou detekci zařízením.</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

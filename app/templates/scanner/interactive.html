@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>Interaktivní analytický modul (Segmentace)</h2>
+<p class="text-muted">Nahrajte kód a myší vyberte (vyřízněte) konkrétní blok dat pro výpočet entropie.</p>
+
+<div class="row">
+    <div class="col-md-8 mb-4">
+        <div class="card shadow-sm">
+            <div class="card-header bg-dark text-white">
+                <input type="file" id="image-upload" class="form-control form-control-sm" accept="image/*">
+            </div>
+            <div class="card-body p-0 position-relative bg-light" style="overflow: auto;">
+                <canvas id="image-canvas" style="cursor: crosshair; max-width: 100%; display: block; margin: 0 auto;"></canvas>
+            </div>
+            <div class="card-footer d-flex justify-content-between">
+                <span class="text-muted small">Krok 1: Nahrát &rarr; Krok 2: Táhnout myší pro výběr</span>
+                <button id="analyze-btn" class="btn btn-warning btn-sm" disabled>Analyzovat vybraný blok</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4 mb-4">
+        <div id="results-container" class="card shadow-sm h-100 d-none">
+            <div class="card-header bg-warning text-dark">Výsledek z enginu</div>
+            <div class="card-body">
+                <h5>Globální entropie:</h5>
+                <p class="display-6 text-center text-primary"><span id="entropy-val">0.0</span> <small class="fs-6">bitů</small></p>
+                <hr>
+                <p class="small text-muted mb-0">Hodnota blízká 8.0 indikuje vysokou kompresi nebo zašifrovaná data (maximální neuspořádanost). Nízká hodnota ukazuje na prázdný prostor nebo jednoduchý textový blok.</p>
+                <div class="mt-3">
+                    <strong>Vyříznutý blok:</strong><br>
+                    <canvas id="preview-canvas" class="border mt-2" style="max-width: 100%;"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const fileInput = document.getElementById('image-upload');
+    const canvas = document.getElementById('image-canvas');
+    const ctx = canvas.getContext('2d');
+    const previewCanvas = document.getElementById('preview-canvas');
+    const previewCtx = previewCanvas.getContext('2d');
+    const analyzeBtn = document.getElementById('analyze-btn');
+    
+    let img = new Image();
+    let isDrawing = false;
+    let startX, startY, endX, endY;
+    let imgRatio = 1;
+
+    // Nahrání obrázku na plátno
+    fileInput.addEventListener('change', function(e) {
+        if(e.target.files.length === 0) return;
+        const reader = new FileReader();
+        reader.onload = function(event) {
+            img.onload = function() {
+                canvas.width = img.width;
+                canvas.height = img.height;
+                ctx.drawImage(img, 0, 0);
+                document.getElementById('results-container').classList.add('d-none');
+            }
+            img.src = event.target.result;
+        }
+        reader.readAsDataURL(e.target.files[0]);
+    });
+
+    // Logika kreslení výřezu (Crop) myší
+    canvas.addEventListener('mousedown', function(e) {
+        isDrawing = true;
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+        startX = (e.clientX - rect.left) * scaleX;
+        startY = (e.clientY - rect.top) * scaleY;
+    });
+
+    canvas.addEventListener('mousemove', function(e) {
+        if (!isDrawing) return;
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+        endX = (e.clientX - rect.left) * scaleX;
+        endY = (e.clientY - rect.top) * scaleY;
+
+        // Překreslit původní obrázek a přidat obdélník výběru
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0);
+        ctx.strokeStyle = "red";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(startX, startY, endX - startX, endY - startY);
+        ctx.fillStyle = "rgba(255, 0, 0, 0.2)";
+        ctx.fillRect(startX, startY, endX - startX, endY - startY);
+    });
+
+    canvas.addEventListener('mouseup', function() {
+        isDrawing = false;
+        if (Math.abs(endX - startX) > 10 && Math.abs(endY - startY) > 10) {
+            analyzeBtn.disabled = false;
+            
+            // Vykreslit náhled výběru
+            const width = Math.abs(endX - startX);
+            const height = Math.abs(endY - startY);
+            const x = Math.min(startX, endX);
+            const y = Math.min(startY, endY);
+            
+            previewCanvas.width = width;
+            previewCanvas.height = height;
+            previewCtx.putImageData(ctx.getImageData(x, y, width, height), 0, 0);
+        }
+    });
+
+    // Odeslání vyříznutého bloku na server
+    analyzeBtn.addEventListener('click', async function() {
+        analyzeBtn.innerHTML = "Počítám entropii...";
+        analyzeBtn.disabled = true;
+
+        previewCanvas.toBlob(async function(blob) {
+            const formData = new FormData();
+            formData.append('image', blob, 'segment.jpg');
+            formData.append('mode', 'interactive'); // Volá scipy/numpy engine v decoder.py
+
+            try {
+                const response = await fetch("{{ url_for('scanner.process_code') }}", {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await response.json();
+                document.getElementById('results-container').classList.remove('d-none');
+                
+                if (data.metrics && data.metrics.global_entropy) {
+                    document.getElementById('entropy-val').innerText = data.metrics.global_entropy;
+                }
+            } catch (err) {
+                alert("Chyba analýzy serveru.");
+            }
+            analyzeBtn.innerHTML = "Analyzovat vybraný blok";
+            analyzeBtn.disabled = false;
+        }, 'image/jpeg');
+    });
+</script>
+{% endblock %}

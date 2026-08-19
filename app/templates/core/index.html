@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row text-center mt-5">
+    <div class="col-12">
+        <h1 class="display-4">Edukační a testovací AIDC systém</h1>
+        <p class="lead">Vyberte pracovní režim pro analýzu čárových kódů.</p>
+    </div>
+</div>
+<div class="row mt-4">
+    <div class="col-md-6 mb-3">
+        <div class="card h-100 shadow-sm">
+            <div class="card-body text-center">
+                <h3>Režim A: Standard</h3>
+                <p>Rychlé dekódování prověřenými knihovnami.</p>
+                <a href="{{ url_for('scanner.standard_view') }}" class="btn btn-primary">Spustit Standard</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6 mb-3">
+        <div class="card h-100 shadow-sm">
+            <div class="card-body text-center">
+                <h3>Režim B: Interaktivní</h3>
+                <p>Vizuální segmentace a výpočet entropie přes scipy.</p>
+                <a href="{{ url_for('scanner.interactive_view') }}" class="btn btn-secondary">Spustit Lab</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

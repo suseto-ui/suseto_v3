@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>Dynamická konfigurace systému</h2>
+<p class="text-muted">Změny se propisují do vyrovnávací paměti (cache) a aplikují se při dalších požadavcích.</p>
+
+<table class="table table-striped mt-4">
+    <thead>
+        <tr>
+            <th>Klíč</th>
+            <th>Popis funkce</th>
+            <th>Stav</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for setting in settings %}
+        <tr>
+            <td><code>{{ setting.key }}</code></td>
+            <td>{{ setting.description }}</td>
+            <td>
+                <div class="form-check form-switch">
+                    <input class="form-check-input setting-toggle" type="checkbox" 
+                           data-key="{{ setting.key }}" 
+                           {% if setting.value == 'true' %}checked{% endif %}>
+                </div>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.querySelectorAll('.setting-toggle').forEach(toggle => {
+    toggle.addEventListener('change', async function() {
+        const key = this.dataset.key;
+        const value = this.checked ? 'true' : 'false';
+        
+        const formData = new FormData();
+        formData.append('key', key);
+        formData.append('value', value);
+        
+        try {
+            const response = await fetch("{{ url_for('admin.settings') }}", {
+                method: 'POST',
+                body: formData
+            });
+            const data = await response.json();
+            if (data.status !== 'success') {
+                alert("Nepodařilo se uložit nastavení.");
+                this.checked = !this.checked; // Revert UI
+            }
+        } catch (error) {
+            alert("Chyba spojení.");
+            this.checked = !this.checked;
+        }
+    });
+});
+</script>
+{% endblock %}

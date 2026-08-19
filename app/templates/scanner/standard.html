@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>Standardní dekódování (Režim A)</h2>
+<p class="text-muted">Rychlá analýza 1D/2D kódů pomocí knihovny pyzbar. Vyberte zdroj obrazu.</p>
+
+<div class="row">
+    <div class="col-md-6 mb-4">
+        <div class="card h-100">
+            <div class="card-header bg-dark text-white">
+                <ul class="nav nav-tabs card-header-tabs" id="scannerTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="camera-tab" data-bs-toggle="tab" data-bs-target="#camera-pane" type="button" role="tab">Kamera</button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="file-tab" data-bs-toggle="tab" data-bs-target="#file-pane" type="button" role="tab">Soubor</button>
+                    </li>
+                </ul>
+            </div>
+            <div class="card-body">
+                <div class="tab-content" id="scannerTabsContent">
+
+                    <!-- KARTA 1: Kamera -->
+                    <div class="tab-pane fade show active text-center" id="camera-pane" role="tabpanel">
+                        <video id="video-feed" autoplay playsinline class="w-100 bg-secondary rounded mb-3 d-none" style="max-height: 350px; object-fit: cover;"></video>
+                        <canvas id="canvas-capture" class="d-none"></canvas>
+
+                        <div id="camera-controls">
+                            <button id="start-camera" class="btn btn-secondary w-100 mb-2">Zapnout kameru</button>
+                            <button id="capture-btn" class="btn btn-primary w-100 d-none">Skenovat kód v záběru</button>
+                        </div>
+                        <div id="camera-error" class="text-danger mt-2 d-none">Nelze získat přístup ke kameře. Povolte práva v prohlížeči.</div>
+                    </div>
+
+                    <!-- KARTA 2: Nahrání souboru -->
+                    <div class="tab-pane fade" id="file-pane" role="tabpanel">
+                        <form id="standard-form">
+                            <div class="mb-3">
+                                <label for="image-upload" class="form-label">Vyberte obrázek kódu:</label>
+                                <input type="file" class="form-control" id="image-upload" accept="image/*">
+                            </div>
+                            <button type="submit" class="btn btn-primary w-100">Dekódovat soubor</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 mb-4">
+        <div id="results-container" class="card h-100 d-none border-success">
+            <div class="card-header bg-success text-white">Nalezená data</div>
+            <div class="card-body">
+                <ul id="decoded-list" class="list-group list-group-flush">
+                    <!-- Obsah generován dynamicky přes JS -->
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// --- Společná funkce pro odeslání obrazu na existující Backend ---
+async function processScan(formData) {
+    const listContainer = document.getElementById('decoded-list');
+    listContainer.innerHTML = '<i>Zpracovávám analýzu...</i>';
+    document.getElementById('results-container').classList.remove('d-none');
+
+    try {
+        const response = await fetch("{{ url_for('scanner.process_code') }}", {
+            method: 'POST',
+            body: formData
+        });
+
+        const data = await response.json();
+        listContainer.innerHTML = '';
+
+        if (data.status === 'success' && data.data.length > 0) {
+            data.data.forEach(item => {
+                const li = document.createElement('li');
+                li.className = 'list-group-item';
+
+                // Základní výpis surových dat
+                let contentHTML = `<strong>Typ:</strong> ${item.type} <br><strong>RAW Data:</strong> <code class="text-dark fs-5">${item.data}</code>`;
+
+                // Přidání vizualizace sémantického rozkladu, pokud jej maska v decoder.py zachytila
+                if (item.semantic && item.semantic.is_semantic) {
+                    contentHTML += `
+                    <div class="mt-3 p-3 bg-light border border-info rounded">
+                        <h6 class="text-info fw-bold mb-3">Sémantický rozklad dat: ${item.semantic.type}</h6>
+                        <table class="table table-sm table-borderless mb-0">
+                            <tbody>`;
+
+                    // Iterace přes všechny parsované hodnoty a sestavení tabulky
+                    for (const [key, value] of Object.entries(item.semantic.parsed)) {
+                        contentHTML += `<tr><th class="w-50 text-secondary">${key}</th><td><strong>${value}</strong></td></tr>`;
+                    }
+
+                    contentHTML += `</tbody></table></div>`;
+                }
+
+                li.innerHTML = contentHTML;
+                listContainer.appendChild(li);
+            });
+        } else {
+            listContainer.innerHTML = `<li class="list-group-item text-danger">${data.message || "Kód nebyl rozpoznán."}</li>`;
+        }
+    } catch (error) {
+        listContainer.innerHTML = `<li class="list-group-item text-danger">Chyba při komunikaci se serverem.</li>`;
+    }
+}
+
+// --- Logika pro nahrání souboru ---
+document.getElementById('standard-form').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const fileInput = document.getElementById('image-upload');
+    if (fileInput.files.length === 0) return;
+
+    const formData = new FormData();
+    formData.append('image', fileInput.files[0]);
+    formData.append('mode', 'standard');
+    processScan(formData);
+});
+
+// --- Logika pro živou kameru (WebRTC) ---
+const video = document.getElementById('video-feed');
+const canvas = document.getElementById('canvas-capture');
+const btnStart = document.getElementById('start-camera');
+const btnCapture = document.getElementById('capture-btn');
+const errorMsg = document.getElementById('camera-error');
+let stream = null;
+
+btnStart.addEventListener('click', async function() {
+    try {
+        // Vyžádání zadní kamery (na mobilu)
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        video.srcObject = stream;
+
+        video.classList.remove('d-none');
+        btnCapture.classList.remove('d-none');
+        btnStart.classList.add('d-none');
+        errorMsg.classList.add('d-none');
+    } catch (err) {
+        errorMsg.classList.remove('d-none');
+        console.error("Chyba kamery: ", err);
+    }
+});
+
+btnCapture.addEventListener('click', function() {
+    if (!stream) return;
+
+    // Zkopírování aktuálního snímku z videa na plátno (Canvas)
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    // Převod plátna na Blob a odeslání na server
+    canvas.toBlob(function(blob) {
+        const formData = new FormData();
+        // Vytvoření virtuálního souboru z blob dat
+        formData.append('image', blob, 'camera_capture.jpg');
+        formData.append('mode', 'standard');
+
+        processScan(formData);
+    }, 'image/jpeg', 0.9);
+});
+
+// Vypnutí kamery při přepnutí záložky, aby nesvítila zbytečně
+document.getElementById('file-tab').addEventListener('click', function() {
+    if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+        stream = null;
+        video.classList.add('d-none');
+        btnCapture.classList.add('d-none');
+        btnStart.classList.remove('d-none');
+    }
+});
+</script>
+{% endblock %}

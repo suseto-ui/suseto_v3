@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>Generátor kódů (Workbench)</h2>
+<p class="text-muted">Generování probíhá bleskově přímo v prohlížeči. Server není zatěžován.</p>
+
+<div class="row">
+    <!-- Levé menu: Přednastavená tlačítka a formulář -->
+    <div class="col-md-6 mb-4">
+        <div class="card shadow-sm">
+            <div class="card-header bg-dark text-white">Rychlé předvolby</div>
+            <div class="card-body">
+                <div class="d-grid gap-2 mb-4">
+                    <button class="btn btn-outline-primary preset-btn" data-type="qrcode" data-text="https://suseto.pythonanywhere.com">Vytvořit QR: Odkaz na tento web</button>
+                    <button class="btn btn-outline-primary preset-btn" data-type="qrcode" data-text="WIFI:S:MojeSit;T:WPA;P:TajneHeslo;;">Vytvořit QR: Přihlášení k Wi-Fi</button>
+                    <button class="btn btn-outline-secondary preset-btn" data-type="code128" data-text="ZBOX-987654321">Vytvořit Code 128: Z-BOX ID</button>
+                    <button class="btn btn-outline-secondary preset-btn" data-type="gs1-128" data-text="(00)385912345678901234">Vytvořit GS1-128: Logistický štítek</button>
+                    <button class="btn btn-outline-secondary preset-btn" data-type="ean13" data-text="5901234123457">Vytvořit EAN-13: 5901234123457</button>
+                </div>
+                <hr>
+                <form id="custom-gen-form">
+                    <div class="mb-3">
+                        <label class="form-label">Manuální zadání dat:</label>
+                        <!-- Přidána třída auto-fill-scan pro automatické vložení ze spodního panelu -->
+                        <input type="text" id="custom-data" class="form-control auto-fill-scan" placeholder="Zadejte text nebo vložte ze zásobníiku..." required>
+                        <div class="form-text mt-1">
+                            <details class="text-secondary small">
+                                <summary class="fw-bold" style="cursor: pointer;">Nápověda pro formátování (Wi-Fi, URL atd.)</summary>
+                                <ul class="mt-1 ps-3 mb-0 small">
+    <li><strong>Wi-Fi:</strong> <code>WIFI:S:NazevSite;T:WPA;P:Heslo;;</code></li>
+    <li><strong>Telefon:</strong> <code>tel:+420123456789</code></li>
+    <li><strong>GPS:</strong> <code>geo:50.0755,14.4378</code></li>
+    <li><strong>SMS:</strong> <code>smsto:+420123456789:Zprava</code></li>
+    <li><strong>Kontakt:</strong> <code>MECARD:N:Prijmeni,Jmeno;TEL:123456789;;</code></li>
+</ul>
+                            </details>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Typ kódu:</label>
+                        <select id="custom-type" class="form-select">
+                            <option value="qrcode">QR Kód (2D)</option>
+                            <option value="code128">Code 128 (1D)</option>
+                            <option value="ean13">EAN-13 (Zboží)</option>
+                            <option value="datamatrix">DataMatrix (Průmysl)</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-success w-100">Vygenerovat vlastní kó</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pravý panel: Výstup a stažení -->
+    <div class="col-md-6 mb-4 text-center">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-success text-white">Výstupní obraz</div>
+            <div class="card-body d-flex flex-column justify-content-center align-items-center">
+                <canvas id="barcode-canvas" class="border p-2 mb-3 bg-white" style="display: none; max-width: 100%;"></canvas>
+                <div id="placeholder" class="text-muted">Vyberte předvolbu nebo vygenerujte kód.</div>
+                <button id="download-btn" class="btn btn-warning mt-auto" style="display: none;">Stáhnout obrázek (PNG)</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<!-- Knihovna pro rendering čárových kódů v prohlížeči -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/bwip-js/3.3.0/bwip-js-min.js"></script>
+<script>
+    const canvas = document.getElementById('barcode-canvas');
+    const placeholder = document.getElementById('placeholder');
+    const downloadBtn = document.getElementById('download-btn');
+
+    function renderBarcode(bcid, text) {
+        try {
+            bwipjs.toCanvas(canvas, {
+                bcid: bcid,       // Barcode type
+                text: text,       // Text to encode
+                scale: 3,         // Scaling factor
+                height: 15,       // Bar height (for 1D)
+                includetext: true,
+                textxalign: 'center',
+                backgroundcolor: 'ffffff'
+            });
+            canvas.style.display = 'block';
+            placeholder.style.display = 'none';
+            downloadBtn.style.display = 'inline-block';
+        } catch (e) {
+            alert("Chyba při generování: " + e);
+        }
+    }
+
+    // Obsluha přednastavených tlačítek
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            document.getElementById('custom-data').value = this.dataset.text;
+            renderBarcode(this.dataset.type, this.dataset.text);
+        });
+    });
+
+    // Obsluha manuálního formuláře
+    document.getElementById('custom-gen-form').addEventListener('submit', function(e) {
+        e.preventDefault();
+        const text = document.getElementById('custom-data').value;
+        const type = document.getElementById('custom-type').value;
+        renderBarcode(type, text);
+    });
+
+    // Stažení vytvořeného obrazu
+    downloadBtn.addEventListener('click', function() {
+        const link = document.createElement('a');
+        link.download = 'vygenerovany_kod.png';
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+    });
+</script>
+{% endblock %}

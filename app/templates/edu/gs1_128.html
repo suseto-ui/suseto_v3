@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container mt-4">
+    <h1 class="mb-4">Teorie: Čárový kód GS1-128 (Zásilkovna / Z-BOX)</h1>
+    
+    <div class="card mb-4 shadow-sm">
+        <div class="card-body">
+            <h4 class="card-title text-primary">Aplikační identifikátory (AI)</h4>
+            <p class="card-text">
+                Na rozdíl od standardního kódu 128, standard <strong>GS1-128</strong> nepřenáší pouze holý textový řetězec, ale strukturovaná data. Umožňuje zakódovat více informací (např. hmotnost, datum expirace, ID balíku) do jednoho čárového kódu pomocí tzv. <em>Aplikačních identifikátorů</em> uzavřených v závorkách.
+            </p>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <div class="p-3 border rounded bg-white">
+                <h5>Struktura datového toku</h5>
+                <p>Například kód pro logistiku může vypadat takto:</p>
+                <code class="d-block p-2 bg-dark text-white rounded mb-2">
+                    (00) 3 859 1234567890123 4
+                </code>
+                <ul>
+                    <li><strong>(00)</strong> - AI pro SSCC (Serial Shipping Container Code).</li>
+                    <li><strong>3</strong> - Indikátor balení.</li>
+                    <li><strong>859</strong> - GS1 prefix státu (ČR).</li>
+                    <li><strong>1234567890123</strong> - Unikátní číslo zásilky (ID balíku).</li>
+                    <li><strong>4</strong> - Kontrolní číslice (Checksum).</li>
+                </ul>
+            </div>
+        </div>
+        <div class="col-md-6 mb-3">
+            <div class="p-3 border rounded bg-white h-100">
+                <h5>Využití v praxi (Parcel Lockery)</h5>
+                <p>Systémy jako Z-BOX obsahují v kódu nejen ID zásilky, ale v některých logistických fázích i směrovací informace. Provedením <em>reverzního inženýrství</em> takového kódu v našem <strong>Interaktivním Labu</strong> (Režim B) zjistíme, že skener přečte data včetně neviditelných řídících znaků FNC1, které oddělují variabilní datové bloky.</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

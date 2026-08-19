@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>Historie operací</h2>
+    <div>
+        <a href="{{ url_for('admin.masks_view') }}" class="btn btn-primary me-2">Správa sémantických masek</a>
+        <a href="{{ url_for('admin.settings') }}" class="btn btn-outline-secondary">Dynamické nastavení (Toggles)</a>
+    </div>
+</div>
+
+<div class="table-responsive shadow-sm">
+    <table class="table table-hover table-striped align-middle">
+        <thead class="table-dark">
+            <tr>
+                <th>ID</th>
+                <th>Čas (UTC)</th>
+                <th>Režim (Engine)</th>
+                <th>IP Adresa</th>
+                <th>Stav obrázku</th>
+                <th>Výsledek analýzy</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for scan in scans %}
+            <tr>
+                <td>#{{ scan.id }}</td>
+                <td>{{ scan.timestamp.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+                <td><span class="badge bg-{{ 'primary' if scan.engine_used == 'standard' else 'warning text-dark' }}">{{ scan.engine_used }}</span></td>
+                <td>{{ scan.ip_address or 'Logování vypnuto' }}</td>
+                <td>
+                    {% if scan.image_path %}
+                        <span class="text-success">Uloženo</span>
+                    {% else %}
+                        <span class="text-danger">Neuloženo</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <button class="btn btn-sm btn-info" type="button" data-bs-toggle="collapse" data-bs-target="#data-{{ scan.id }}">
+                        Zobrazit JSON
+                    </button>
+                </td>
+            </tr>
+            <tr class="collapse" id="data-{{ scan.id }}">
+                <td colspan="6">
+                    <pre class="bg-light p-2 mb-0 border rounded"><code>{{ scan.result_data }}</code></pre>
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="6" class="text-center">Zatím nebyly provedeny žádné skeny.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
